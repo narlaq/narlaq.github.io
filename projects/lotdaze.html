@@ -90,6 +90,7 @@
         <li><strong>Writes that carry rules go through functions.</strong> Friend requests, joins, invites, RSVPs, check-ins, and host updates all go through <code>fn_*</code> functions that work out who's calling from the login token. The app never says "act as rider X."</li>
         <li><strong>RSVPs handle capacity.</strong> Plus-ones count against capacity, and when someone drops, the oldest waitlisted rider moves up automatically.</li>
         <li><strong>Stats are aggregate only.</strong> Events held, headcount, share of lots with confirmed permission, lots left clean, incidents, and police contacts, all by area and month. Small groups (fewer than three events) are suppressed so no single event can be picked out, and any host can opt out with one toggle.</li>
+        <li><strong>All SQL follows my <a href="postgres-style-guide.html">Postgres style guide</a>.</strong> When the guide changed, the existing code was restyled and <a href="sql-restyle.html">proven unchanged</a> before it shipped.</li>
         <li><strong>Tunable rules live in settings tables,</strong> not code, so a change like "purge event chats after 30 days" is one <code>UPDATE</code> in a tracked migration.</li>
       </ul>
       <p>The scenario test plays several riders against a fresh database and runs over 200 checks, including cases that must fail and attempts to tamper with data. It runs on every change, and migrations deploy only after it passes.</p>

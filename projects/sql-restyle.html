@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proving a Restyle | Lucas Reist</title>
+  <meta name="description" content="How I reformatted every migration and function in a live Postgres database to a new style guide, and proved with Postgres's own parser that nothing changed.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../theme.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="../index.html">LR<span>.</span></a>
+      <nav aria-label="Sections">
+        <a href="../index.html#projects">Projects</a>
+        <a href="../index.html#about">About</a>
+        <a href="../index.html#experience">Experience</a>
+        <a class="nav-cta" href="../assets/Lucas_Reist_Resume.pdf">Résumé</a>
+        <button class="theme-toggle" type="button" aria-label="Switch color theme"><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap article">
+    <p class="back"><a href="postgres-style-guide.html">← Postgres style guide</a></p>
+    <p class="eyebrow">03 · Standards</p>
+    <h1 class="article-title">Proving a Restyle</h1>
+    <p class="lead">I reformatted every migration and every function in a live Postgres database to a new style guide. Instead of reviewing thousands of changed lines by eye, I wrote a check that builds the database both ways and compares them, using Postgres's own parser to confirm the logic didn't change.</p>
+
+    <ul class="tags"><li>PostgreSQL</li><li>Python</li><li>pglast</li><li>Migrations</li><li>Testing</li></ul>
+
+    <!-- UPDATE after the second restyle lands: confirm these numbers. -->
+    <dl class="stats">
+      <div><dt>20</dt><dd>deployed migration files reformatted</dd></div>
+      <div><dt>132</dt><dd>functions compared by parse tree</dd></div>
+      <div><dt>215</dt><dd>scenario-test checks run against the result</dd></div>
+      <div><dt>0</dt><dd>changes in behavior</dd></div>
+    </dl>
+
+    <section class="prose-block">
+      <h2>The problem</h2>
+      <p><a href="lotdaze.html">LotDaze</a>, one of my side projects, keeps its rules in the database: row-level security policies, views, and 132 functions. All of it is built by migration files that had already been deployed. When I adopted a <a href="postgres-style-guide.html">style guide</a> for the project, the existing code needed to match it.</p>
+      <p>A restyle touches nearly every line, and that's what makes it risky. A diff where everything changed can't really be reviewed. A dropped table name in front of a column, or a mistyped alias, looks exactly like a harmless formatting change. In a database that enforces who can see what, a slip like that can quietly open data up or lock people out.</p>
+    </section>
+
+    <section class="prose-block">
+      <h2>Why deployed migrations can be reformatted at all</h2>
+      <p>Normally I never edit a migration that's already been deployed. The rule exists because a migration's meaning is part of the database's history. Its formatting isn't. Supabase records which migrations have run and never runs them again, so the live database ignores the edit. A fresh database, like the one the test pipeline builds for every change, is built from the files. So the bar is precise: the reformatted files have to build exactly the same database as the originals.</p>
+    </section>
+
+    <section class="prose-block">
+      <h2>The check</h2>
+      <p>A Python script builds two empty databases, one from the original migration files and one from the reformatted files, and compares them in three ways:</p>
+      <ol class="steps">
+        <li><span class="step-title">Schema</span><span>A full schema dump of both databases, compared line by line: tables, columns, defaults, constraints, indexes, grants, triggers, comments, and function signatures. Function bodies are masked here because they're compared more strictly in the next step.</span></li>
+        <li><span class="step-title">Logic</span><span>Every function, view, and policy is run through Postgres's own parser (via the pglast library), and the parse trees are compared. Keyword case, quoting, line breaks, comments, and <code>::</code> versus <code>CAST</code> don't change a parse tree. Anything that changes what the code does, does. Function bodies are parsed statement by statement, including the SQL embedded in each one.</span></li>
+        <li><span class="step-title">Data</span><span>Every row the migrations seed is compared, with generated IDs and timestamps masked.</span></li>
+      </ol>
+      <p>If all three match, the full scenario test runs against the reformatted database: over 200 checks that play several users against each other, including attempts that must fail.</p>
+    </section>
+
+    <section class="prose-block">
+      <h2>What counts as the same</h2>
+      <p>A naive parse-tree comparison fails on the most common style fix: replacing short aliases with full table names. These two queries do the same thing, but their trees differ because the aliases differ:</p>
+<pre><code class="language-sql">SELECT r.handle FROM rider r WHERE r.status = 'active';
+
+SELECT rider.handle FROM rider WHERE rider.status = 'active';</code></pre>
+      <p>So before comparing, the script rewrites every table alias to the table it stands for. Both queries above become identical. Pointing a column at the <em>wrong</em> table is still caught, because the rewrite follows what each alias actually refers to.</p>
+      <p>The check also refuses two kinds of change that look harmless but aren't. One is adding or removing a table name in front of a column. Inside a function, <code>handle</code> and <code>rider.handle</code> can resolve to different things: a variable, a column of another table in the query, or an error. The other is adding a schema to a name, which changes where Postgres looks for it. A restyle leaves both exactly as they were, and new code qualifies columns whenever more than one table is involved.</p>
+    </section>
+
+    <section class="prose-block">
+      <h2>The copy that lives in the database</h2>
+      <p>Reformatting the files left one thing behind. Postgres stores the text of each function as it was written, and deployed migrations never run again, so the live database still held the old formatting. Anyone opening a function in the Supabase dashboard would see something different from the repo.</p>
+      <p>One more migration fixes that. It re-creates every function with <code>CREATE OR REPLACE</code>, using the same names, parameters, return types, security settings, and permissions, with only the body text reformatted. Because the function is replaced in place and not dropped, the policies, views, and triggers that depend on it aren't touched. It went through the same check before it was merged.</p>
+    </section>
+
+    <section class="prose-block">
+      <h2>Changing my mind, safely</h2>
+      <!-- UPDATE after the second restyle lands: keep only what's true. -->
+      <p>My first pass applied my T-SQL style guide almost word for word, quoting every name the way SQL Server code brackets every name. It was valid Postgres, but it worked against how Postgres treats names. I revised the guide to blend my T-SQL rules with Postgres conventions, and restyled everything a second time.</p>
+      <p>Because the check doesn't care how code is formatted, only what it does, the second pass cost almost nothing to verify. The script ran again, the database came out identical, and the scenario test passed. That's the real value of the check: a style guide can change as I learn, without the codebase becoming a mix of old and new.</p>
+    </section>
+
+    <section class="prose-block">
+      <h2>Where else it applies</h2>
+      <p>The same approach works for any change that's supposed to leave behavior alone: renaming aliases, splitting a long function into readable steps, or tidying a migration before others build on it. At work, I validate data pipelines by reconciling loads against source totals. This is the same idea applied to the code itself: don't trust that it's the same, prove it.</p>
+      <p class="note">Built with Claude as my development partner.</p>
+    </section>
+
+    <p class="back bottom"><a href="postgres-style-guide.html">← Postgres style guide</a></p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>Lucas Reist · Kalamazoo, MI</p>
+      <p>
+        <a href="mailto:lucas.reist@gmail.com">Email</a> ·
+        <a href="https://www.linkedin.com/in/lucasreist">LinkedIn</a> ·
+        <a href="https://github.com/narlaq">GitHub</a>
+      </p>
+    </div>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script>if (window.hljs) hljs.highlightAll();</script>
+</body>
+</html>

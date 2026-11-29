@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Postgres Style Guide | Lucas Reist</title>
+  <meta name="description" content="My T-SQL style guide carried over to PostgreSQL: the rules that stay, the ones that change to fit Postgres conventions, and the Postgres practices added on top.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../theme.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="../index.html">LR<span>.</span></a>
+      <nav aria-label="Sections">
+        <a href="../index.html#projects">Projects</a>
+        <a href="../index.html#about">About</a>
+        <a href="../index.html#experience">Experience</a>
+        <a class="nav-cta" href="../assets/Lucas_Reist_Resume.pdf">Résumé</a>
+        <button class="theme-toggle" type="button" aria-label="Switch color theme"><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap article">
+    <p class="back"><a href="../index.html#projects">← All projects</a></p>
+    <p class="eyebrow">03 · Standards</p>
+    <h1 class="article-title">Postgres Style Guide</h1>
+    <p class="lead">My <a href="tsql-style-guide.html">T-SQL style guide</a>, carried over to PostgreSQL. Most of the rules come across unchanged. A few change because Postgres treats names differently than SQL Server does, and a few are added because Postgres has its own well-known traps. Where my T-SQL habits and Postgres conventions disagreed, I went with whichever one prevents bugs.</p>
+
+    <ul class="tags"><li>PostgreSQL</li><li>PL/pgSQL</li><li>Supabase</li><li>Code review</li></ul>
+
+    <section class="prose-block">
+      <h2>Why a second guide</h2>
+      <p>I wrote the T-SQL guide for SQL Server at work, then started building apps on Postgres. My first pass applied the T-SQL rules almost word for word, including quoting every name the way SQL Server code brackets every name. It worked, but it fought the way Postgres is designed, and anyone who writes Postgres for a living would find it odd to read.</p>
+      <p>This guide keeps the parts of the T-SQL guide that make code easier to review, like the layout, leading commas, and descriptive aliases. It adopts Postgres conventions where they matter, and it adds the Postgres practices that prevent real problems. LotDaze follows it throughout, and so does every new migration in Rec'd It. When I restyled LotDaze's existing code, <a href="sql-restyle.html">I proved the restyle didn't change what the code does</a>.</p>
+      <p class="note">The examples use the same made-up bike-share warehouse as the T-SQL guide, so the two can be compared side by side.</p>
+    </section>
+
+    <section class="prose-block">
+      <h2>The same query in both</h2>
+      <p>This is the "after" query from the T-SQL guide, next to its Postgres version. The shape is identical. The differences are in how names are written, the <code>AS</code> on column aliases, and two Postgres features: date math with <code>EXTRACT</code> and counting with <code>FILTER</code>.</p>
+      <div class="compare">
+        <figure>
+          <figcaption class="label">T-SQL</figcaption>
+<pre><code class="language-sql">SELECT
+    [DimStation].[StationName]
+    , COUNT(*) [Trips]
+    , AVG(DATEDIFF(MINUTE, [FactTrip].[StartTime], [FactTrip].[EndTime])) [Average Minutes]
+    , SUM(CASE WHEN [DimRider].[RiderType] = 'Member' THEN 1 ELSE 0 END) [Member Trips]
+FROM
+    [Warehouse].[FactTrip]
+    INNER JOIN [Warehouse].[DimStation] ON [FactTrip].[StartStationID] = [DimStation].[StationID]
+    LEFT JOIN [Warehouse].[DimRider] ON [FactTrip].[RiderID] = [DimRider].[RiderID]
+WHERE
+    [FactTrip].[StartTime] &gt;= '2026-06-01'
+    AND [FactTrip].[StartTime] &lt; '2026-09-01'
+    AND
+    (
+        [DimStation].[City] = 'Chicago'
+        OR [DimStation].[City] = 'Evanston'
+    )
+GROUP BY
+    [DimStation].[StationName]
+ORDER BY
+    [Trips] DESC;</code></pre>
+        </figure>
+        <figure>
+          <figcaption class="label">Postgres</figcaption>
+<pre><code class="language-sql">SELECT
+    dim_station.station_name
+    , COUNT(*) AS trips
+    , AVG(EXTRACT(EPOCH FROM fact_trip.end_time - fact_trip.start_time) / 60) AS average_minutes
+    , COUNT(*) FILTER (WHERE dim_rider.rider_type = 'Member') AS member_trips
+FROM
+    warehouse.fact_trip
+    INNER JOIN warehouse.dim_station ON fact_trip.start_station_id = dim_station.station_id
+    LEFT JOIN warehouse.dim_rider ON fact_trip.rider_id = dim_rider.rider_id
+WHERE
+    fact_trip.start_time &gt;= '2026-06-01'
+    AND fact_trip.start_time &lt; '2026-09-01'
+    AND
+    (
+        dim_station.city = 'Chicago'
+        OR dim_station.city = 'Evanston'
+    )
+GROUP BY
+    dim_station.station_name
+ORDER BY
+    trips DESC;</code></pre>
+        </figure>
+      </div>
+    </section>
+
+    <section class="prose-block">
+      <h2>What changed, and why</h2>
+      <div class="table-scroll">
+        <table class="rules">
+          <thead><tr><th>Rule</th><th>T-SQL guide</th><th>Postgres guide</th><th>Why it changed</th></tr></thead>
+          <tbody>
+            <tr><td><a href="#names">Names</a></td><td><code>[PascalCase]</code>, always bracketed</td><td><code>snake_case</code>, never quoted</td><td>Postgres lowercases unquoted names, so quotes add risk instead of safety</td></tr>
+            <tr><td><a href="#aliases">Column aliases</a></td><td>No <code>AS</code></td><td>Always <code>AS</code></td><td>Postgres needs <code>AS</code> when an alias is a keyword, including future ones</td></tr>
+            <tr><td><a href="#casts">Casts</a></td><td><code>CAST ( x AS y )</code></td><td>Same, never <code>::</code></td><td>Unchanged on purpose; see the rule</td></tr>
+            <tr><td><a href="#functions">Procedures</a></td><td><code>SET NOCOUNT ON</code>, <code>SET XACT_ABORT ON</code></td><td>Functions with <code>p_</code> parameters and <code>v_</code> variables</td><td>A Postgres function is already all-or-nothing</td></tr>
+            <tr><td><a href="#transactions">Transactions</a></td><td><code>BEGIN TRANSACTION</code> in the procedure</td><td><code>BEGIN</code>/<code>COMMIT</code> in scripts, never in migrations</td><td>The migration tool already wraps each file</td></tr>
+            <tr><td><a href="#types">Data types</a></td><td>Not covered</td><td><code>TEXT</code>, <code>TIMESTAMPTZ</code>, identity keys</td><td>New: the Postgres community's list of types to avoid</td></tr>
+            <tr><td><a href="#filters">Filters</a></td><td>Grouped <code>WHERE</code> logic</td><td>Same, plus no <code>NOT IN (subquery)</code> and no <code>BETWEEN</code> on timestamps</td><td>New: two quiet wrong-answer bugs</td></tr>
+            <tr><td><a href="#naming">Naming</a></td><td><code>usp</code>, <code>fn</code>, <code>Dim</code>/<code>Fact</code></td><td><code>fn_</code>, <code>vw_</code>, <code>dim_</code>/<code>fact_</code></td><td>Same idea in snake_case</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="rule" id="names">
+      <h2><span class="num">01</span> Lowercase names, no quotes</h2>
+      <p>In SQL Server, brackets only escape a name. Whether <code>[Rider]</code> and <code>[rider]</code> are the same table depends on the database's collation, and usually they are. Postgres works differently: it folds every unquoted name to lowercase, and it matches a quoted name exactly. <code>Rider</code> and <code>rider</code> are the same table, but <code>"Rider"</code> is a different one.</p>
+      <p>That makes quoting a hazard in Postgres. A single capital letter inside quotes points at a table that doesn't exist, or worse, one that does. The Postgres community's advice is to name everything with lowercase letters, numbers, and underscores so quotes are never needed. I follow that: schemas, tables, columns, functions, and aliases are all <code>snake_case</code> and unquoted.</p>
+      <p>Keywords, types, and built-in functions stay uppercase, the same as in the T-SQL guide, so the language still stands apart from the data.</p>
+      <div class="compare">
+        <figure>
+          <figcaption class="label before">Before</figcaption>
+<pre><code class="language-sql">CREATE TABLE "Warehouse"."DimStation" ("StationID" INTEGER);
+
+SELECT StationID FROM Warehouse.DimStation;
+-- ERROR: relation "warehouse.dimstation" does not exist</code></pre>
+        </figure>
+        <figure>
+          <figcaption class="label after">After</figcaption>
+<pre><code class="language-sql">CREATE TABLE warehouse.dim_station
+(
+    station_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY
+    , station_name TEXT NOT NULL
+);</code></pre>
+        </figure>
+      </div>
+      <p class="note">Prevents bugs. The one place quotes are allowed is a column header for people, covered in the next rule.</p>
+    </section>
+
+    <section class="rule" id="aliases">
+      <h2><span class="num">02</span> Aliases: <code>AS</code> on columns, roles for tables</h2>
+      <p>The T-SQL guide drops <code>AS</code> on every alias. Postgres is stricter than SQL Server here: a column alias written without <code>AS</code> fails if it matches <em>any</em> Postgres keyword, and new versions add keywords. The Postgres documentation recommends always writing <code>AS</code> before a column alias, so I do.</p>
+      <p>Table aliases keep the T-SQL rule. They have no <code>AS</code>, and they're either the table's own name or a role, never a single letter. Postgres has no problem with keywords there.</p>
+      <p>Column aliases are <code>snake_case</code>, because most of my queries feed an app or another query, not a person. When a query's output is the final report, a quoted header like <code>AS "Average Minutes"</code> is fine. It never goes in a view or function that other code reads.</p>
+<pre><code class="language-sql">SELECT
+    fact_trip.trip_id
+    , start_station.station_name AS start_station
+    , end_station.station_name AS end_station
+FROM
+    warehouse.fact_trip
+    INNER JOIN warehouse.dim_station start_station ON fact_trip.start_station_id = start_station.station_id
+    INNER JOIN warehouse.dim_station end_station ON fact_trip.end_station_id = end_station.station_id;</code></pre>
+      <p class="note">Prevents bugs. CTE names follow the same rule: <code>WITH daily_trips AS</code>, with additional CTEs starting with a leading comma.</p>
+    </section>
+
+    <section class="rule" id="casts">
+      <h2><span class="num">03</span> <code>CAST</code>, not <code>::</code></h2>
+      <p>Most Postgres code writes casts with the shorthand <code>start_time::DATE</code>, and you'll see it throughout the Postgres documentation. I kept the T-SQL rule anyway. <code>CAST ( x AS y )</code> is the SQL standard, Postgres fully supports it, and it reads the same in every database I work in. The shorthand also binds tighter than most operators, so <code>-1::TEXT</code> doesn't do what it looks like.</p>
+      <p>The house style of spaces inside the parentheses also carries over, for <code>CAST</code>, <code>COALESCE</code>, and <code>NULLIF</code>. Postgres has no <code>TRY_CAST</code>, so values that might not convert get checked first, usually with a <code>CHECK</code> constraint on the staging table.</p>
+<pre><code class="language-sql">SELECT
+    CAST ( fact_trip.start_time AS DATE ) AS trip_date
+    , COALESCE ( dim_rider.rider_type, 'Unknown' ) AS rider_type
+FROM
+    warehouse.fact_trip
+    LEFT JOIN warehouse.dim_rider ON fact_trip.rider_id = dim_rider.rider_id;</code></pre>
+      <p class="note">House style. This is the one rule where I deliberately kept my T-SQL habit over the most common Postgres one, since nothing in Postgres recommends against <code>CAST</code>.</p>
+    </section>
+
+    <section class="rule" id="functions">
+      <h2><span class="num">04</span> Functions instead of procedure headers</h2>
+      <p>The T-SQL guide starts every procedure with <code>SET NOCOUNT ON</code> and <code>SET XACT_ABORT ON</code>. Postgres needs neither. There are no "rows affected" messages to suppress, and a function runs inside one transaction: if any statement fails, everything the function did is rolled back.</p>
+      <p>What Postgres does need is a naming rule for parameters and variables. PL/pgSQL can't always tell a variable from a column with the same name, so parameters start with <code>p_</code> and local variables with <code>v_</code>. They stay unquoted, like <code>@variables</code> in T-SQL.</p>
+<pre><code class="language-sql">CREATE OR REPLACE FUNCTION warehouse.fn_load_fact_trip
+(
+    p_load_date DATE
+    , p_batch_id INTEGER
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_rows INTEGER;
+BEGIN
+    DELETE FROM
+        warehouse.fact_trip
+    WHERE
+        fact_trip.load_date = p_load_date;
+
+    INSERT INTO warehouse.fact_trip
+    (
+        trip_id
+        , start_station_id
+        , start_time
+        , load_date
+        , batch_id
+    )
+    SELECT
+        trip_import.trip_id
+        , trip_import.start_station_id
+        , CAST ( trip_import.start_time AS TIMESTAMPTZ )
+        , p_load_date
+        , p_batch_id
+    FROM
+        staging.trip_import;
+
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    RETURN v_rows;
+END;
+$$;</code></pre>
+      <p>A function marked <code>SECURITY DEFINER</code> runs with its owner's rights, so it always pins <code>search_path</code> to trusted schemas (<code>SET search_path = public, private</code>). Otherwise a caller could put their own table or function earlier in the path and have it run with those rights.</p>
+      <p class="note">Prevents bugs. In my apps, these functions are also the only way to change data that has rules attached, and row-level security guards the tables themselves.</p>
+    </section>
+
+    <section class="rule" id="transactions">
+      <h2><span class="num">05</span> Transactions and migrations</h2>
+      <p>A script run by hand, like a fix in the database console, goes inside <code>BEGIN;</code> and <code>COMMIT;</code>, so a mistake can be rolled back before it's committed.</p>
+      <p>Migration files are the exception: they never contain <code>BEGIN</code> or <code>COMMIT</code>. The deploy tool already runs each migration file in its own transaction, and a <code>COMMIT</code> inside the file ends that transaction early. Anything after it is no longer protected, so a failure can leave the migration half applied. Migrations are also forward-only. Once one has run on a live database, it's never edited; any change goes in a new file.</p>
+      <p class="note">Prevents bugs.</p>
+    </section>
+
+    <section class="rule" id="types">
+      <h2><span class="num">06</span> Data types</h2>
+      <p>The Postgres community keeps a list of things not to do, and several of its entries are about types. These are the ones that come up in everyday table design:</p>
+      <div class="table-scroll">
+        <table class="rules">
+          <thead><tr><th>Use</th><th>Instead of</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td><code>TEXT</code>, with a <code>CHECK</code> for a real limit</td><td><code>VARCHAR(n)</code>, <code>CHAR(n)</code></td><td><code>CHAR(n)</code> pads values with spaces. A length limit is a business rule, so it belongs in a constraint you can name and change.</td></tr>
+            <tr><td><code>TIMESTAMPTZ</code></td><td><code>TIMESTAMP</code></td><td>Stores an actual point in time. Plain <code>TIMESTAMP</code> can't tell 9:00 Eastern from 9:00 UTC.</td></tr>
+            <tr><td><code>GENERATED ALWAYS AS IDENTITY</code> or <code>UUID</code></td><td><code>SERIAL</code></td><td>Identity columns are the SQL standard, and their sequence belongs to the column, so permissions and copies behave.</td></tr>
+            <tr><td><code>NUMERIC(12, 2)</code></td><td><code>MONEY</code></td><td><code>MONEY</code> rounds and formats based on a server setting.</td></tr>
+            <tr><td><code>BOOLEAN</code></td><td><code>SMALLINT</code> flags</td><td>Postgres has a real boolean, unlike SQL Server's <code>BIT</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Prevents bugs.</p>
+    </section>
+
+    <section class="rule" id="filters">
+      <h2><span class="num">07</span> Two filters that return wrong answers</h2>
+      <p>These aren't Postgres bugs. Both behave the same way in SQL Server. The Postgres community calls them out specifically, and both return wrong numbers without any error.</p>
+      <ul class="plain">
+        <li><strong><code>NOT IN</code> with a subquery.</strong> If the subquery returns a single <code>NULL</code>, <code>NOT IN</code> returns no rows at all. <code>NOT EXISTS</code> doesn't have that problem. <code>NOT IN</code> with a fixed list of values, like <code>NOT IN ('draft', 'canceled')</code>, is fine.</li>
+        <li><strong><code>BETWEEN</code> on timestamps.</strong> <code>BETWEEN</code> includes both ends, so a trip at exactly midnight on September 1 counts in both August and September. Ranges use <code>&gt;=</code> the start and <code>&lt;</code> the next start, as in the query at the top of this page.</li>
+      </ul>
+      <div class="compare">
+        <figure>
+          <figcaption class="label before">Before</figcaption>
+<pre><code class="language-sql">WHERE
+    dim_station.station_id NOT IN
+    (
+        SELECT
+            fact_trip.start_station_id
+        FROM
+            warehouse.fact_trip
+    );
+-- Returns nothing if any trip has no start station</code></pre>
+        </figure>
+        <figure>
+          <figcaption class="label after">After</figcaption>
+<pre><code class="language-sql">WHERE
+    NOT EXISTS
+    (
+        SELECT
+            1
+        FROM
+            warehouse.fact_trip
+        WHERE
+            fact_trip.start_station_id = dim_station.station_id
+    );</code></pre>
+        </figure>
+      </div>
+      <p class="note">Prevents bugs.</p>
+    </section>
+
+    <section class="rule" id="naming">
+      <h2><span class="num">08</span> Naming conventions</h2>
+      <div class="table-scroll">
+        <table class="rules">
+          <thead><tr><th>Object</th><th>Convention</th><th>Example</th></tr></thead>
+          <tbody>
+            <tr><td>Table</td><td>snake_case; <code>dim_</code>/<code>fact_</code> in a warehouse</td><td><code>warehouse.dim_station</code></td></tr>
+            <tr><td>View</td><td><code>vw_</code> prefix</td><td><code>analytics.vw_station_trips</code></td></tr>
+            <tr><td>Function</td><td><code>fn_</code> prefix; <code>fn_tr_</code> for trigger functions</td><td><code>warehouse.fn_load_fact_trip</code></td></tr>
+            <tr><td>Parameter / variable</td><td><code>p_</code> / <code>v_</code></td><td><code>p_load_date</code>, <code>v_rows</code></td></tr>
+            <tr><td>Schema</td><td>One per layer or purpose</td><td><code>staging</code> → <code>warehouse</code> → <code>analytics</code>; in an app, <code>public</code> for the API and <code>private</code> for helpers</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Postgres developers often skip the <code>fn_</code> and <code>vw_</code> prefixes. I keep them because Supabase, the hosting service I use, exposes tables and views through its API in exactly the same way. In the app's code, the <code>vw_</code> prefix is the only sign that a name is a read-only view and not a table.</p>
+    </section>
+
+    <section class="prose-block">
+      <h2>What carries over unchanged</h2>
+      <p>These rules from the T-SQL guide apply to Postgres exactly as written, with names in <code>snake_case</code>:</p>
+      <ul class="plain">
+        <li><a href="tsql-style-guide.html#layout">Clause keywords at column 0, everything under them indented 4 spaces</a>, including Postgres-only clauses like <code>RETURNING</code> and <code>ON CONFLICT</code>.</li>
+        <li><a href="tsql-style-guide.html#leading-commas">Leading commas</a>, also in column lists for <code>INSERT</code> and function parameters.</li>
+        <li><a href="tsql-style-guide.html#where">Grouped <code>WHERE</code> conditions</a>, with leading <code>AND</code>/<code>OR</code>. Postgres also evaluates <code>AND</code> before <code>OR</code>.</li>
+        <li><a href="tsql-style-guide.html#case-expressions"><code>CASE</code> expressions</a>, one <code>WHEN</code> per line.</li>
+        <li><a href="tsql-style-guide.html#semicolons">A semicolon on every statement.</a> Postgres requires them between statements in a script anyway.</li>
+      </ul>
+    </section>
+
+    <section class="prose-block">
+      <h2>How it's enforced</h2>
+      <p>The same way as the T-SQL guide: in code review, with the reasoning written down. The guide is also part of the instructions my AI coding assistant follows, so SQL it drafts already matches the style before I review it.</p>
+      <p>Changing a style guide means existing code no longer matches it. Restyling a deployed database's code is risky, because a formatting change that accidentally changes logic looks the same in review as one that doesn't. So I don't review restyles by eye. A script builds the database from the old files and from the new ones and compares them. <a href="sql-restyle.html">That write-up is here.</a></p>
+    </section>
+
+    <p class="back bottom"><a href="../index.html#projects">← All projects</a></p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>Lucas Reist · Kalamazoo, MI</p>
+      <p>
+        <a href="mailto:lucas.reist@gmail.com">Email</a> ·
+        <a href="https://www.linkedin.com/in/lucasreist">LinkedIn</a> ·
+        <a href="https://github.com/narlaq">GitHub</a>
+      </p>
+    </div>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script>if (window.hljs) hljs.highlightAll();</script>
+</body>
+</html>

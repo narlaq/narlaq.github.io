@@ -341,3 +341,4 @@ table.rules { width: 100%; border-collapse: collapse; font-size: 15.5px; }
   .bar-value { font-size: 12px; }
   .section { padding-top: 56px; }
 }
+.card .read a + a { margin-left: 18px; }
