@@ -78,22 +78,35 @@
       </div>
     </section>
 
-    <section id="side-project" class="wrap section">
+    <section id="side-projects" class="wrap section">
       <div class="section-head">
-        <h2>Side Project</h2>
-        <p>Something I've been building on nights and weekends, outside of the data work above.</p>
+        <h2>Side Projects</h2>
+        <p>Things I've been building on nights and weekends, outside of the data work above. Both are built database-first: the rules live in Postgres, and the app is a thin layer on top.</p>
       </div>
       <article class="card feature">
-        <div class="card-top"><span class="kicker">Rec'd It</span><span class="status soon">Nearly ready for beta</span></div>
+        <div class="card-top"><span class="kicker">Rec'd It</span><span class="status live">In beta · invite only</span></div>
         <h3>Rec'd It: Recreational Sports League Management</h3>
         <div class="feature-text">
           <p>A league and tournament management platform for rec sports. Players get their schedule, one-tap RSVPs, rosters, standings, and team messaging; captains report and confirm scores; league managers get tools for planning seasons, venues, officials, playoff seeding, and sanctions.</p>
-          <p>I built it database-first on Postgres (through Supabase): one person record for every player, captain, coach, and ref (since the same person can play Tuesday and ref Thursday), one event table for everything from practices to tournament finals, standings computed straight from confirmed scores so they can't drift, and row-level security so people only see what they should. The web app is React and TypeScript, installable on phones as a PWA, and everything in the stack is free and open source.</p>
-          <p>So far that's 30 database migrations, 19 screens, and a 34-test smoke suite that rebuilds the database from scratch every run. Next up is a beta with a real local league, with dev, UAT, and production environments mapped out on Supabase Cloud and Cloudflare Pages.</p>
+          <p>I built it database-first on Postgres (through Supabase): one person record for every player, captain, coach, and ref (since the same person can play Tuesday and ref Thursday), one event table for everything from practices to tournament finals, standings computed straight from confirmed scores so they can't drift, and row-level security so people only see what they should. The web app is React and TypeScript, installable on phones as a PWA. Everything runs on free tiers or open-source software; the only thing I pay for is the domain.</p>
+          <p>It's now live in an invite-only beta at <strong>beta.recd-it.app</strong>. Sign-in is passwordless, with a magic link sent from the app's own domain. Admins invite testers from inside the app, and captains and league managers can hand off a team or a league to someone else without me touching the database.</p>
+          <p>Behind it are 35 forward-only database migrations, 19 screens, and a CI pipeline in GitHub Actions. On every push it rebuilds the database from scratch, runs the access-rule tests, and builds the app. When a change is promoted, it applies the new migrations to the hosted database, and Cloudflare deploys the app.</p>
           <p class="note">Built with Claude Code as my development partner.</p>
         </div>
-        <ul class="tags"><li>PostgreSQL</li><li>Supabase</li><li>React</li><li>TypeScript</li><li>Row-level security</li></ul>
+        <ul class="tags"><li>PostgreSQL</li><li>Supabase</li><li>React</li><li>TypeScript</li><li>Row-level security</li><li>GitHub Actions</li><li>Cloudflare</li></ul>
         <div class="shots" aria-label="Screenshots of Rec'd It">
+          <figure class="shot">
+            <img src="assets/projects/recdit/11-admin-invite.jpg" width="540" height="1030" alt="Admin screen with an invite form and a list of invited people marked as joined" loading="lazy">
+            <figcaption>Admins invite testers by email and see who's joined and who's still pending.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/projects/recdit/12-venues.jpg" width="540" height="1030" alt="Venues table with search, type filters, and each venue's city and number of courts or fields" loading="lazy">
+            <figcaption>A searchable venue table, with change requests that an admin approves.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/projects/recdit/13-team-handoff.jpg" width="540" height="1030" alt="Team page with a pending join request to approve and a Hand off team button for the captain" loading="lazy">
+            <figcaption>Captains approve join requests and can hand the team off to someone else.</figcaption>
+          </figure>
           <figure class="shot">
             <img src="assets/projects/recdit/01-home-schedule.jpg" width="390" height="844" alt="Mobile schedule screen listing upcoming games with scores, venues and RSVP buttons" loading="lazy">
             <figcaption>Your schedule across every league you play in, with results, venues, and one-tap RSVP.</figcaption>
@@ -127,7 +140,18 @@
             <figcaption>Season planner that generates a round robin or bracket across the venues you pick.</figcaption>
           </figure>
         </div>
-        <p class="note shots-note">Live screenshots from the running app. All names on screen, including people, teams, leagues, and venues, are fictional demo data. Scroll sideways for more.</p>
+        <p class="note shots-note">Screenshots from the running app. All names on screen, including people, teams, leagues, and venues, are fictional. Scroll sideways for more.</p>
+      </article>
+
+      <article class="card feature side-card">
+        <div class="card-top"><span class="kicker">LotDaze</span><span class="status soon">Alpha</span></div>
+        <h3><a href="projects/lotdaze.html">LotDaze: Meet-ups for Stunt Riders and Bike Life</a></h3>
+        <div class="feature-text">
+          <p>A meet-up app for stunt riders: lot days, ride outs, shows, and hang outs. It's built to get riders together offline, and to make doing it right the easy path: permission for private lots, coordinating ride outs with local officials, and leaving the lot cleaner than we found it.</p>
+          <p>Same database-first approach as Rec'd It. The exact spot of an event has its own access rule, so an event can be public while its location stays hidden until the host reveals it. "Near me" search works from the town an event is in, never the lot itself. A scenario test runs over 200 checks against a fresh database on every change.</p>
+        </div>
+        <p class="read"><a href="projects/lotdaze.html">Read the write-up →</a></p>
+        <ul class="tags"><li>PostgreSQL</li><li>Supabase</li><li>React</li><li>Row-level security</li><li>Cloudflare Workers</li></ul>
       </article>
     </section>
 
