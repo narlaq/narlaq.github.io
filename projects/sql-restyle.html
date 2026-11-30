@@ -33,7 +33,6 @@
 
     <ul class="tags"><li>PostgreSQL</li><li>Python</li><li>pglast</li><li>Migrations</li><li>Testing</li></ul>
 
-    <!-- UPDATE after the second restyle lands: confirm these numbers. -->
     <dl class="stats">
       <div><dt>20</dt><dd>deployed migration files reformatted</dd></div>
       <div><dt>132</dt><dd>functions compared by parse tree</dd></div>
@@ -81,9 +80,8 @@ SELECT rider.handle FROM rider WHERE rider.status = 'active';</code></pre>
 
     <section class="prose-block">
       <h2>Changing my mind, safely</h2>
-      <!-- UPDATE after the second restyle lands: keep only what's true. -->
       <p>My first pass applied my T-SQL style guide almost word for word, quoting every name the way SQL Server code brackets every name. It was valid Postgres, but it worked against how Postgres treats names. I revised the guide to blend my T-SQL rules with Postgres conventions, and restyled everything a second time.</p>
-      <p>Because the check doesn't care how code is formatted, only what it does, the second pass cost almost nothing to verify. The script ran again, the database came out identical, and the scenario test passed. That's the real value of the check: a style guide can change as I learn, without the codebase becoming a mix of old and new.</p>
+      <p>Because the check doesn't care how code is formatted, only what it does, the second pass cost almost nothing to verify. Renaming aliases did raise one new risk: an alias in a view or function sets the name of a column the app reads. So I extended the check to compare every view's and function's output columns by name, type, and order. The script ran again against the previous version, against the original files, and against the live database's actual path (the deployed migrations plus the refresh). All three came out identical, and the scenario test passed. That's the real value of the check: a style guide can change as I learn, without the codebase becoming a mix of old and new.</p>
     </section>
 
     <section class="prose-block">
