@@ -89,8 +89,9 @@
         <div class="feature-text">
           <p>A league and tournament management platform for rec sports. Players get their schedule, one-tap RSVPs, rosters, standings, and team messaging; captains report and confirm scores; league managers get tools for planning seasons, venues, officials, playoff seeding, and sanctions.</p>
           <p>I built it database-first on Postgres (through Supabase): one person record for every player, captain, coach, and ref (since the same person can play Tuesday and ref Thursday), one event table for everything from practices to tournament finals, standings computed straight from confirmed scores so they can't drift, and row-level security so people only see what they should. The web app is React and TypeScript, installable on phones as a PWA. Everything runs on free tiers or open-source software; the only thing I pay for is the domain.</p>
-          <p>It's now live in an invite-only beta at <strong>beta.recd-it.app</strong>. Sign-in is passwordless, with a magic link sent from the app's own domain. Admins invite testers from inside the app, and captains and league managers can hand off a team or a league to someone else without me touching the database.</p>
-          <p>Behind it are 35 forward-only database migrations, 19 screens, and a CI pipeline in GitHub Actions. On every push it rebuilds the database from scratch, runs the access-rule tests, and builds the app. When a change is promoted, it applies the new migrations to the hosted database, and Cloudflare deploys the app.</p>
+          <p>It's live in an invite-only beta at <strong>beta.recd-it.app</strong>. Sign-in is passwordless: a magic link from the app's own domain, or a six-digit code for phones that installed it to the home screen. Admins invite testers from inside the app, and captains and league managers can hand off a team or a league to someone else without me touching the database.</p>
+          <p>Since the beta opened, it has grown into the week-to-week work of running a league. Captains add, invite, and remove players. Players mark themselves injured or unavailable, or set times they can't play, which defaults their games to Out and warns the season planner about conflicts. Managers edit any game from one screen and schedule double headers, and everyone can look back at past games and season results. Push notifications to phones and computers, with email as a backup, are in final testing.</p>
+          <p>Behind it are 48 forward-only database migrations, 28 screens, and a CI pipeline in GitHub Actions. On every push it rebuilds the database from scratch, runs the access-rule tests, and builds the app. When a change is promoted, it applies the new migrations to the hosted database, and Cloudflare deploys the app.</p>
           <p class="note">Built with Claude Code as my development partner.</p>
         </div>
         <ul class="tags"><li>PostgreSQL</li><li>Supabase</li><li>React</li><li>TypeScript</li><li>Row-level security</li><li>GitHub Actions</li><li>Cloudflare</li></ul>
@@ -144,11 +145,12 @@
       </article>
 
       <article class="card feature side-card">
-        <div class="card-top"><span class="kicker">LotDaze</span><span class="status soon">Alpha</span></div>
+        <div class="card-top"><span class="kicker">LotDaze</span><span class="status live">Open beta</span></div>
         <h3><a href="projects/lotdaze.html">LotDaze: Meet-ups for Stunt Riders and Bike Life</a></h3>
         <div class="feature-text">
           <p>A meet-up app for stunt riders: lot days, ride outs, shows, and hang outs. It's built to get riders together offline, and to make doing it right the easy path: permission for private lots, coordinating ride outs with local officials, and leaving the lot cleaner than we found it.</p>
-          <p>Same database-first approach as Rec'd It. The exact spot of an event has its own access rule, so an event can be public while its location stays hidden until the host reveals it. "Near me" search works from the town an event is in, never the lot itself. A scenario test runs over 200 checks against a fresh database on every change.</p>
+          <p>Same database-first approach as Rec'd It. The exact spot of an event has its own access rule, so an event can be public while its location stays hidden until the host reveals it. "Near me" search works from the town an event is in, never the lot itself. A scenario test runs over 460 checks against a fresh database on every change.</p>
+          <p>It's now in an open beta at <strong>lotdaze.recd-it.app</strong>. Since the alpha it has added saved spots with permission records, check-ins and after-event reports, a public numbers page, and a moderation panel where every action needs a reason and goes in a log.</p>
         </div>
         <p class="read"><a href="projects/lotdaze.html">Read the write-up →</a></p>
         <ul class="tags"><li>PostgreSQL</li><li>Supabase</li><li>React</li><li>Row-level security</li><li>Cloudflare Workers</li></ul>

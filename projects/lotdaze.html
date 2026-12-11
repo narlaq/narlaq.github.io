@@ -27,16 +27,16 @@
 
   <main class="wrap article">
     <p class="back"><a href="../index.html#side-projects">← Side projects</a></p>
-    <p class="eyebrow">Side project · Alpha</p>
+    <p class="eyebrow">Side project · Open beta</p>
     <h1 class="article-title">LotDaze</h1>
     <p class="lead">A meet-up app for stunt riders and bike life: lot days, ride outs, shows, and hang outs. The goal is getting riders together in person, and making the right way to do it the easy way.</p>
 
     <ul class="tags"><li>PostgreSQL</li><li>Supabase</li><li>Row-level security</li><li>React</li><li>TypeScript</li><li>Cloudflare Workers</li></ul>
 
     <dl class="stats">
-      <div><dt>22</dt><dd>database migrations</dd></div>
-      <div><dt>200+</dt><dd>checks in the scenario test, including must-fail cases</dd></div>
-      <div><dt>23</dt><dd>screens in the web app</dd></div>
+      <div><dt>34</dt><dd>database migrations</dd></div>
+      <div><dt>460+</dt><dd>checks in the scenario test, including must-fail cases</dd></div>
+      <div><dt>36</dt><dd>screens in the web app</dd></div>
       <div><dt>17,343</dt><dd>US cities and towns for "near me" search</dd></div>
     </dl>
 
@@ -54,10 +54,12 @@
           <tbody>
             <tr><td>Offline is the goal</td><td>Success is events that happened and people who showed up, not time spent in the app. There's no endless feed; home is what's coming up and who's going.</td></tr>
             <tr><td>Hide the spot until it's time</td><td>The host sets when the exact location is revealed, and can limit it to riders who RSVP'd. Canceled or postponed events hide it again.</td></tr>
-            <tr><td>Permission for private lots</td><td>A saved spot can carry a permission record (who granted it, written or verbal, and when it expires). Events show it as confirmed, expired, or unconfirmed. It's never required to post an event.</td></tr>
-            <tr><td>Coordinate ride outs</td><td>An optional record of which agency was contacted, permit number, and escort, plus road captain, sweep, and marshal roles.</td></tr>
+            <tr><td>Permission for private lots</td><td>Riders and crews save the spots they use and keep a permission record on each: who granted it, written or verbal, and when it expires. The spot's owner is reminded 14 and 3 days before it lapses. Attendees see only a badge (confirmed, Verbal OK, expired, or unconfirmed), never the owner's name or number. It's never required to post an event.</td></tr>
+            <tr><td>Coordinate ride outs</td><td>An optional record of which agency was contacted, permit number, and escort. Hosts assign jobs, like road captain, sweep, corker, and marshal, to riders who are going.</td></tr>
+            <tr><td>Each kind of event fits</td><td>Lot days, ride outs, shows, hang outs, and charity or memorial rides each ask for what fits them: whether there's a hidden spot, lot permission, a route, a headcount limit, or officials. Those settings live in the event type's row, not in code.</td></tr>
+            <tr><td>Show up</td><td>Riders tap "I'm here" at the event, so turnout counts who actually came, and hosts and crews build a track record from their events.</td></tr>
             <tr><td>House rules</td><td>RSVP'ing "going" or "maybe" to an event with house rules counts as acknowledging them, with a timestamp.</td></tr>
-            <tr><td>Leave it better</td><td>After the event, the host files a short report: attendance, whether the lot was left clean, incidents, and any police contact.</td></tr>
+            <tr><td>Leave it better</td><td>After the event, the host files a short report: attendance, whether the lot was left clean, incidents, and any police contact. The app reminds the host three hours after the end until it's filed.</td></tr>
           </tbody>
         </table>
       </div>
@@ -75,6 +77,12 @@
     </section>
 
     <section class="prose-block">
+      <h2>Moderation with a paper trail</h2>
+      <p>Riders can report a rider, an event, a crew, or a message, and reports land in a queue for moderators. From a report, a moderator can warn someone, suspend an account, remove a message, take down an event, or hide a crew. Every action needs a reason, closing a report needs a note, and each one is logged with what changed, before and after. Reading a reported chat is logged too. A suspended rider sees a plain "account suspended" screen instead of a broken app.</p>
+      <p>Admins also get a data editor for fixing records by hand. It only reaches the tables and columns on a whitelist kept in the database, and the SQL it builds quotes every name and value, so the editor can't be turned into a way around the access rules.</p>
+    </section>
+
+    <section class="prose-block">
       <h2>How it's built</h2>
       <p>The same way as Rec'd It: Postgres first, on Supabase. The data model is built up from the rider, the rules live in the database, and the app is a thin client on top.</p>
 <pre><code>rider ─┬─ bike (the garage)
@@ -89,11 +97,13 @@
         <li><strong>The database is the security boundary.</strong> Every table has row-level security, and anonymous users see nothing.</li>
         <li><strong>Writes that carry rules go through functions.</strong> Friend requests, joins, invites, RSVPs, check-ins, and host updates all go through <code>fn_*</code> functions that work out who's calling from the login token. The app never says "act as rider X."</li>
         <li><strong>RSVPs handle capacity.</strong> Plus-ones count against capacity, and when someone drops, the oldest waitlisted rider moves up automatically.</li>
-        <li><strong>Stats are aggregate only.</strong> Events held, headcount, share of lots with confirmed permission, lots left clean, incidents, and police contacts, all by area and month. Small groups (fewer than three events) are suppressed so no single event can be picked out, and any host can opt out with one toggle.</li>
+        <li><strong>Stats are aggregate only,</strong> and public on the app's numbers page. Events held, headcount, share of lots with confirmed permission, lots left clean, incidents, and police contacts, all by area and month. Small groups (fewer than three events) are suppressed so no single event can be picked out, and any host can opt out with one toggle.</li>
         <li><strong>All SQL follows my <a href="postgres-style-guide.html">Postgres style guide</a>.</strong> When the guide changed, the existing code was restyled and <a href="sql-restyle.html">proven unchanged</a> before it shipped.</li>
+        <li><strong>Address search goes through the app's own server.</strong> Typing an address calls a small Cloudflare Worker, so the mapping service's key never reaches the phone. Results are cached for a day, only signed-in riders can use it, and a free backup service takes over if the main one is down.</li>
+        <li><strong>The schema documents itself.</strong> Generated docs list every table, column, key, policy, trigger, and function, with diagrams.</li>
         <li><strong>Tunable rules live in settings tables,</strong> not code, so a change like "purge event chats after 30 days" is one <code>UPDATE</code> in a tracked migration.</li>
       </ul>
-      <p>The scenario test plays several riders against a fresh database and runs over 200 checks, including cases that must fail and attempts to tamper with data. It runs on every change, and migrations deploy only after it passes.</p>
+      <p>The scenario test plays several riders against a fresh database and runs over 460 checks, including cases that must fail and attempts to tamper with data. It runs on every change, and migrations deploy only after it passes.</p>
     </section>
 
     <section class="prose-block">
@@ -110,7 +120,7 @@
 
     <section class="prose-block">
       <h2>Where it stands</h2>
-      <p>The web app is in alpha, deployed to Cloudflare Workers from the GitHub repo, with sign-in by email code or magic link. Next up is shaking it down with riders at real lot days.</p>
+      <p>LotDaze is in an open beta at <a href="https://lotdaze.recd-it.app">lotdaze.recd-it.app</a>, for riders 18 and up. It deploys to Cloudflare Workers from the GitHub repo, and sign-in is by email code or magic link. Testers send feedback from inside the app, and it goes to a review queue. Next up are crew discovery and push notifications.</p>
       <p class="note">Built with Claude as my development partner.</p>
     </section>
 
